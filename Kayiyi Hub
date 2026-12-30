@@ -809,30 +809,42 @@ function RayfieldLibrary:CreateWindow(Settings)
 
 		-- Section
 
+-- Section (Buat baru tanpa clone template agar 100% bebas bug/ketutupan)
 		function Tab:CreateSection(SectionName)
 			if SDone then
-				local SectionSpace = Elements.Template.SectionSpacing:Clone()
+				local SectionSpace = Instance.new("Frame")
+				SectionSpace.Name = "SectionSpacing"
+				SectionSpace.BackgroundTransparency = 1
+				SectionSpace.BorderSizePixel = 0
 				SectionSpace.Size = UDim2.new(1, 0, 0, 10)
-				SectionSpace.Visible = true
 				SectionSpace.Parent = TabPage
 			end
-			local Section = Elements.Template.SectionTitle:Clone()
-			Section.Size = UDim2.new(1, 0, 0, 22)
-			Section.ClipsDescendants = false
 
-			Section.Title.AnchorPoint = Vector2.new(0, 0.5)
-			Section.Title.Position = UDim2.new(0, 4, 0.5, 0)
-			Section.Title.Size = UDim2.new(1, -8, 1, 0)
-			Section.Title.TextXAlignment = Enum.TextXAlignment.Left
-			Section.Title.TextYAlignment = Enum.TextYAlignment.Center
-			Section.Title.Text = SectionName
-			Section.Title.TextSize = 12
-			Section.Title.TextTransparency = 0.35
-
-			Section.Visible = true
+			local Section = Instance.new("Frame")
+			Section.Name = "SectionTitle"
+			Section.BackgroundTransparency = 1
+			Section.BorderSizePixel = 0
+			Section.Size = UDim2.new(1, 0, 0, 24)
+			Section.ZIndex = 2
 			Section.Parent = TabPage
+
+			local Title = Instance.new("TextLabel")
+			Title.Name = "Title"
+			Title.BackgroundTransparency = 1
+			Title.Position = UDim2.new(0, 4, 0, 0)
+			Title.Size = UDim2.new(1, -8, 1, -4)
+			Title.Font = Enum.Font.GothamSemibold
+			Title.Text = SectionName
+			Title.TextColor3 = SelectedTheme.TextColor
+			Title.TextSize = 12
+			Title.TextTransparency = 0.35
+			Title.TextXAlignment = Enum.TextXAlignment.Left
+			Title.TextYAlignment = Enum.TextYAlignment.Bottom
+			Title.ZIndex = 3
+			Title.Parent = Section
+
 			SDone = true
-			return { Set = function(_, n) Section.Title.Text = n end }
+			return { Set = function(_, n) Title.Text = n end }
 		end
 
 		-- Label
