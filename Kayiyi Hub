@@ -1,7 +1,7 @@
 --[[
 	KayiyiHub Interface Suite (v2.0 - WindUI V2 Style)
 	Fixed Layout, Zero Text Clipping, Left Sidebar + Profile Card
-	Updated: Visible Settings Tab, Anti-AFK Toggle, Hide UI Keybind, CreateInput, Dropdown:Refresh
+	Updated: Working Settings Tab + Topbar Gear Button + Auto Anti-AFK + Hide UI Keybind
 ]]
 
 if debugX then
@@ -85,6 +85,7 @@ local Release = "KayiyiHub v2.0"
 local RayfieldFolder = "KayiyiHub"
 local ConfigurationFolder = RayfieldFolder.."/Configurations"
 local ConfigurationExtension = ".rfld"
+
 local settingsTable = {
 	General = {
 		rayfieldOpen = {Type = 'bind', Value = 'K', Name = 'Hide UI Keybind'},
@@ -119,7 +120,7 @@ local function callSafely(func, ...)
 end
 
 local function ensureFolder(folderPath)
-	if isfolder and not callSafely(isfolder, folderPath) then
+	if isfolder and makefolder and not callSafely(isfolder, folderPath) then
 		callSafely(makefolder, folderPath)
 	end
 end
@@ -346,7 +347,6 @@ local LoadingFrame = Main.LoadingFrame
 local TabList = Main.TabList
 local dragBar = Rayfield:FindFirstChild('Drag')
 local dragInteract = dragBar and dragBar.Interact or nil
-local dragBarCosmetic = dragBar and dragBar.Drag or nil
 
 -- ==========================================
 -- 🎨 LAYOUT WINDUI V2 (SIDEBAR KIRI + PROFILE)
@@ -379,7 +379,7 @@ SidebarDivider.Size = UDim2.new(0, 1, 1, -45)
 SidebarDivider.ZIndex = 5
 SidebarDivider.Parent = Main
 
--- Kartu Profil User di Pojok Kiri Bawah (WindUI V2 Style)
+-- Kartu Profil User di Pojok Kiri Bawah
 local ProfileCard = Instance.new("Frame")
 ProfileCard.Name = "ProfileCard"
 ProfileCard.BackgroundTransparency = 1
@@ -482,7 +482,6 @@ local CEnabled = false
 local Minimised = false
 local Hidden = false
 local Debounce = false
-local searchOpen = false
 local Notifications = Rayfield.Notifications
 local keybindConnections = {}
 local SelectedTheme = RayfieldLibrary.Theme.Default
@@ -671,6 +670,26 @@ function RayfieldLibrary:Notify(data)
 	end)
 end
 
+local function highlightTabButton(targetTabName)
+	for _, Other in ipairs(TabList:GetChildren()) do
+		if Other.Name ~= "Template" and Other.ClassName == "Frame" and Other.Name ~= "Placeholder" then
+			local isMe = (Other.Name == targetTabName)
+			TweenService:Create(Other, TweenInfo.new(0.25), {
+				BackgroundColor3 = isMe and SelectedTheme.TabBackgroundSelected or SelectedTheme.TabBackground,
+				BackgroundTransparency = isMe and 0 or 1
+			}):Play()
+			if Other:FindFirstChild("Title") then
+				TweenService:Create(Other.Title, TweenInfo.new(0.25), {
+					TextColor3 = isMe and SelectedTheme.SelectedTabTextColor or SelectedTheme.TabTextColor
+				}):Play()
+			end
+			if Other:FindFirstChild("UIStroke") then
+				TweenService:Create(Other.UIStroke, TweenInfo.new(0.25), { Transparency = isMe and 0.5 or 1 }):Play()
+			end
+		end
+	end
+end
+
 local function Hide(notify)
 	if notify then
 		RayfieldLibrary:Notify({ Title = "Interface Hidden", Content = "Tekan " .. tostring(getSetting("General", "rayfieldOpen") or "K") .. " untuk membuka.", Duration = 3.5 })
@@ -751,31 +770,26 @@ local function createSettings(window)
 	if TabList:FindFirstChild('Settings') then TabList['Settings'].LayoutOrder = 1000 end
 	if Elements:FindFirstChild('Settings') then Elements['Settings'].LayoutOrder = 1000 end
 
-	for categoryName, settingCategory in pairs(settingsTable) do
-		newTab:CreateSection(categoryName)
-		for settingName, setting in pairs(settingCategory) do
-			if setting.Type == 'toggle' then
-				setting.Element = newTab:CreateToggle({
-					Name = setting.Name,
-					CurrentValue = setting.Value,
-					Ext = true,
-					Callback = function(v)
-						updateSetting(categoryName, settingName, v)
-					end
-				})
-			elseif setting.Type == 'bind' then
-				setting.Element = newTab:CreateKeybind({
-					Name = setting.Name,
-					CurrentKeybind = setting.Value,
-					CallOnChange = true,
-					Ext = true,
-					Callback = function(v)
-						updateSetting(categoryName, settingName, v)
-					end
-				})
-			end
+	newTab:CreateSection("General")
+	settingsTable.General.rayfieldOpen.Element = newTab:CreateKeybind({
+		Name = settingsTable.General.rayfieldOpen.Name,
+		CurrentKeybind = settingsTable.General.rayfieldOpen.Value,
+		CallOnChange = true,
+		Ext = true,
+		Callback = function(v)
+			updateSetting("General", "rayfieldOpen", v)
 		end
-	end
+	})
+
+	newTab:CreateSection("System")
+	settingsTable.System.antiAFK.Element = newTab:CreateToggle({
+		Name = settingsTable.System.antiAFK.Name,
+		CurrentValue = settingsTable.System.antiAFK.Value,
+		Ext = true,
+		Callback = function(v)
+			updateSetting("System", "antiAFK", v)
+		end
+	})
 
 	settingsCreated = true
 	loadSettings()
@@ -897,19 +911,7 @@ function RayfieldLibrary:CreateWindow(Settings)
 
 		TabButton.Interact.MouseButton1Click:Connect(function()
 			if Minimised then return end
-			for _, Other in ipairs(TabList:GetChildren()) do
-				if Other.Name ~= "Template" and Other.ClassName == "Frame" and Other.Name ~= "Placeholder" then
-					local isMe = (Other == TabButton)
-					TweenService:Create(Other, TweenInfo.new(0.25), {
-						BackgroundColor3 = isMe and SelectedTheme.TabBackgroundSelected or SelectedTheme.TabBackground,
-						BackgroundTransparency = isMe and 0 or 1
-					}):Play()
-					TweenService:Create(Other.Title, TweenInfo.new(0.25), {
-						TextColor3 = isMe and SelectedTheme.SelectedTabTextColor or SelectedTheme.TabTextColor
-					}):Play()
-					TweenService:Create(Other.UIStroke, TweenInfo.new(0.25), { Transparency = isMe and 0.5 or 1 }):Play()
-				end
-			end
+			highlightTabButton(Name)
 			if Elements.UIPageLayout.CurrentPage ~= TabPage then
 				Elements.UIPageLayout:JumpTo(TabPage)
 			end
@@ -1386,8 +1388,27 @@ function RayfieldLibrary:CreateWindow(Settings)
 		return Tab
 	end
 
-	pcall(createSettings, Window)
+	local ok, err = pcall(createSettings, Window)
+	if not ok then
+		warn("[KayiyiHub] Gagal membuat tab Settings:", err)
+	end
+
 	return Window
+end
+
+-- Tombol Settings (ikon Gear di pojok kanan atas)
+if Topbar:FindFirstChild("Settings") then
+	local settingsBtn = Topbar.Settings:FindFirstChild("Interact") or Topbar.Settings
+	if settingsBtn:IsA("GuiButton") then
+		settingsBtn.MouseButton1Click:Connect(function()
+			if Debounce or Minimised then return end
+			local settingsPage = Elements:FindFirstChild("Settings")
+			if settingsPage then
+				highlightTabButton("Settings")
+				Elements.UIPageLayout:JumpTo(settingsPage)
+			end
+		end)
+	end
 end
 
 Topbar.ChangeSize.MouseButton1Click:Connect(function()
