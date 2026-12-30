@@ -1,7 +1,7 @@
 --[[
 	KayiyiHub Interface Suite (v2.0 - WindUI V2 Style)
 	Fixed Layout, Zero Text Clipping, Left Sidebar + Profile Card
-	Updated: Added Tab:CreateInput, Dropdown:Refresh & Auto Anti-AFK
+	Updated: Visible Settings Tab, Anti-AFK Toggle, Hide UI Keybind, CreateInput, Dropdown:Refresh
 ]]
 
 if debugX then
@@ -87,10 +87,9 @@ local ConfigurationFolder = RayfieldFolder.."/Configurations"
 local ConfigurationExtension = ".rfld"
 local settingsTable = {
 	General = {
-		rayfieldOpen = {Type = 'bind', Value = 'K', Name = 'KayiyiHub Keybind'},
+		rayfieldOpen = {Type = 'bind', Value = 'K', Name = 'Hide UI Keybind'},
 	},
 	System = {
-		usageAnalytics = {Type = 'toggle', Value = false, Name = 'Anonymised Analytics'},
 		antiAFK = {Type = 'toggle', Value = true, Name = 'Anti-AFK'},
 	}
 }
@@ -102,13 +101,9 @@ end
 local function getSetting(category: string, name: string): any
 	if overriddenSettings[category .. "." .. name] ~= nil then
 		return overriddenSettings[category .. "." .. name]
-	elseif settingsTable[category][name] ~= nil then
+	elseif settingsTable[category] and settingsTable[category][name] ~= nil then
 		return settingsTable[category][name].Value
 	end
-end
-
-if requestsDisabled then
-	overrideSetting("System", "usageAnalytics", false)
 end
 
 local useStudio = RunService:IsStudio() or false
@@ -132,7 +127,7 @@ end
 local function loadSettings()
 	pcall(function()
 		local file = nil
-		if callSafely(isfolder, RayfieldFolder) and callSafely(isfile, RayfieldFolder..'/settings'..ConfigurationExtension) then
+		if isfolder and isfile and readfile and callSafely(isfolder, RayfieldFolder) and callSafely(isfile, RayfieldFolder..'/settings'..ConfigurationExtension) then
 			file = callSafely(readfile, RayfieldFolder..'/settings'..ConfigurationExtension)
 		end
 		if file then
@@ -154,7 +149,7 @@ local function loadSettings()
 		end
 		for categoryName, categoryTable in settingsTable do
 			for settingName, setting in categoryTable do
-				if setting.Element then
+				if setting.Element and setting.Element.Set then
 					setting.Element:Set(getSetting(categoryName, settingName))
 				end
 			end
@@ -589,7 +584,6 @@ end
 
 function RayfieldLibrary:Notify(data)
 	task.spawn(function()
-		-- Buat notifikasi dari nol (bebas bug tinggi & ruang kosong dari template)
 		local Notif = Instance.new("Frame")
 		Notif.Name = data.Title or "Notification"
 		Notif.BackgroundColor3 = SelectedTheme.NotificationBackground
@@ -666,7 +660,6 @@ function RayfieldLibrary:Notify(data)
 		Notifications.Visible = true
 		task.wait(data.Duration or 3.5)
 
-		-- Animasi hilang halus
 		TweenService:Create(Notif, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
 		TweenService:Create(Stroke, TweenInfo.new(0.25), { Transparency = 1 }):Play()
 		TweenService:Create(Icon, TweenInfo.new(0.25), { ImageTransparency = 1 }):Play()
@@ -678,19 +671,9 @@ function RayfieldLibrary:Notify(data)
 	end)
 end
 
-local function setTabButtonsVisible(show)
-	for _, tabbtn in ipairs(TabList:GetChildren()) do
-		if tabbtn.ClassName == "Frame" and tabbtn.Name ~= "Placeholder" then
-			TweenService:Create(tabbtn, TweenInfo.new(0.25), {BackgroundTransparency = show and (tostring(Elements.UIPageLayout.CurrentPage) == tabbtn.Title.Text and 0 or 1) or 1}):Play()
-			TweenService:Create(tabbtn.Title, TweenInfo.new(0.25), {TextTransparency = show and 0 or 1}):Play()
-			TweenService:Create(tabbtn.UIStroke, TweenInfo.new(0.25), {Transparency = show and (tostring(Elements.UIPageLayout.CurrentPage) == tabbtn.Title.Text and 0.4 or 1) or 1}):Play()
-		end
-	end
-end
-
 local function Hide(notify)
 	if notify then
-		RayfieldLibrary:Notify({ Title = "Interface Hidden", Content = "Tekan " .. getSetting("General", "rayfieldOpen") .. " untuk membuka.", Duration = 3.5 })
+		RayfieldLibrary:Notify({ Title = "Interface Hidden", Content = "Tekan " .. tostring(getSetting("General", "rayfieldOpen") or "K") .. " untuk membuka.", Duration = 3.5 })
 	end
 	Debounce = true
 	SidebarBg.Visible = false
@@ -742,35 +725,58 @@ local function Maximise()
 end
 
 local function saveSettings()
+	if not writefile then return end
 	local ok, encoded = pcall(function() return HttpService:JSONEncode(settingsTable) end)
 	if ok then callSafely(writefile, RayfieldFolder..'/settings'..ConfigurationExtension, encoded) end
 end
 
 local function updateSetting(category, setting, value)
-	if not settingsInitialized then return end
-	settingsTable[category][setting].Value = value
+	if settingsTable[category] and settingsTable[category][setting] then
+		settingsTable[category][setting].Value = value
+	end
 	overriddenSettings[category .. "." .. setting] = nil
+
 	if category == "System" and setting == "antiAFK" then
 		setAntiAFK(value)
 	end
-	saveSettings()
+
+	if settingsInitialized then
+		saveSettings()
+	end
 end
 
 local function createSettings(window)
-	if not (writefile and isfile and readfile and isfolder and makefolder) and not useStudio then return end
-	local newTab = window:CreateTab('Settings', 0, true)
-	if TabList['Settings'] then TabList['Settings'].LayoutOrder = 1000 end
-	if Elements['Settings'] then Elements['Settings'].LayoutOrder = 1000 end
+	-- Ext = false supaya Tab Settings SELALU muncul di sidebar kiri
+	local newTab = window:CreateTab('Settings', 0, false)
+	if TabList:FindFirstChild('Settings') then TabList['Settings'].LayoutOrder = 1000 end
+	if Elements:FindFirstChild('Settings') then Elements['Settings'].LayoutOrder = 1000 end
+
 	for categoryName, settingCategory in pairs(settingsTable) do
 		newTab:CreateSection(categoryName)
 		for settingName, setting in pairs(settingCategory) do
 			if setting.Type == 'toggle' then
-				setting.Element = newTab:CreateToggle({ Name = setting.Name, CurrentValue = setting.Value, Ext = true, Callback = function(v) updateSetting(categoryName, settingName, v) end })
+				setting.Element = newTab:CreateToggle({
+					Name = setting.Name,
+					CurrentValue = setting.Value,
+					Ext = true,
+					Callback = function(v)
+						updateSetting(categoryName, settingName, v)
+					end
+				})
 			elseif setting.Type == 'bind' then
-				setting.Element = newTab:CreateKeybind({ Name = setting.Name, CurrentKeybind = setting.Value, CallOnChange = true, Ext = true, Callback = function(v) updateSetting(categoryName, settingName, v) end })
+				setting.Element = newTab:CreateKeybind({
+					Name = setting.Name,
+					CurrentKeybind = setting.Value,
+					CallOnChange = true,
+					Ext = true,
+					Callback = function(v)
+						updateSetting(categoryName, settingName, v)
+					end
+				})
 			end
 		end
 	end
+
 	settingsCreated = true
 	loadSettings()
 	saveSettings()
@@ -911,7 +917,6 @@ function RayfieldLibrary:CreateWindow(Settings)
 
 		local Tab = {}
 
-		-- Section (Buat baru tanpa clone template agar 100% bebas bug/ketutupan)
 		function Tab:CreateSection(SectionName)
 			if SDone then
 				local SectionSpace = Instance.new("Frame")
@@ -949,7 +954,6 @@ function RayfieldLibrary:CreateWindow(Settings)
 			return { Set = function(_, n) Title.Text = n end }
 		end
 
-		-- Label
 		function Tab:CreateLabel(LabelText, Icon, Color)
 			local Label = Elements.Template.Label:Clone()
 			Label.Size = UDim2.new(1, 0, 0, 32)
@@ -968,7 +972,6 @@ function RayfieldLibrary:CreateWindow(Settings)
 			return { Set = function(_, txt) Label.Title.Text = txt end }
 		end
 
-		-- Paragraph (FIX TOTAL: Tidak ada offset & otomatis menyesuaikan tinggi teks)
 		function Tab:CreateParagraph(ParagraphSettings)
 			local Paragraph = Elements.Template.Paragraph:Clone()
 			Paragraph.ClipsDescendants = true
@@ -1022,7 +1025,6 @@ function RayfieldLibrary:CreateWindow(Settings)
 			}
 		end
 
-		-- Button
 		function Tab:CreateButton(ButtonSettings)
 			local Button = Elements.Template.Button:Clone()
 			Button.Name = ButtonSettings.Name
@@ -1049,7 +1051,6 @@ function RayfieldLibrary:CreateWindow(Settings)
 			return { Set = function(_, n) Button.Title.Text = n Button.Name = n end }
 		end
 
-		-- Toggle (Merah = OFF, Hijau = ON)
 		function Tab:CreateToggle(ToggleSettings)
 			local Toggle = Elements.Template.Toggle:Clone()
 			Toggle.Name = ToggleSettings.Name
@@ -1102,7 +1103,6 @@ function RayfieldLibrary:CreateWindow(Settings)
 			return ToggleSettings
 		end
 
-		-- Dropdown (FIX TOTAL: Judul & Selected tidak bertabrakan + :Refresh)
 		function Tab:CreateDropdown(DropdownSettings)
 			local Dropdown = Elements.Template.Dropdown:Clone()
 			Dropdown.Name = DropdownSettings.Name
@@ -1212,7 +1212,6 @@ function RayfieldLibrary:CreateWindow(Settings)
 			return DropdownSettings
 		end
 
-		-- Input (Dibuat baru agar rapi & bebas bug template)
 		function Tab:CreateInput(InputSettings)
 			InputSettings = InputSettings or {}
 			local InputFrame = Instance.new("Frame")
@@ -1296,7 +1295,6 @@ function RayfieldLibrary:CreateWindow(Settings)
 			return InputSettings
 		end
 
-		-- Slider
 		function Tab:CreateSlider(SliderSettings)
 			local SLDragging = false
 			local Slider = Elements.Template.Slider:Clone()
@@ -1343,7 +1341,6 @@ function RayfieldLibrary:CreateWindow(Settings)
 			return SliderSettings
 		end
 
-		-- Keybind
 		function Tab:CreateKeybind(KeybindSettings)
 			local Checking = false
 			local Keybind = Elements.Template.Keybind:Clone()
@@ -1374,6 +1371,15 @@ function RayfieldLibrary:CreateWindow(Settings)
 				end
 			end)
 			table.insert(keybindConnections, conn)
+
+			function KeybindSettings:Set(newKey)
+				if typeof(newKey) == "EnumItem" then newKey = newKey.Name end
+				if type(newKey) == "string" and newKey ~= "" then
+					KeybindSettings.CurrentKeybind = newKey
+					Keybind.KeybindFrame.KeybindBox.Text = newKey
+				end
+			end
+
 			return KeybindSettings
 		end
 
@@ -1396,7 +1402,8 @@ Topbar.Hide.MouseButton1Click:Connect(function()
 end)
 
 local hideHotkeyConnection = UserInputService.InputBegan:Connect(function(input, processed)
-	if not processed and input.KeyCode == Enum.KeyCode[getSetting("General", "rayfieldOpen")] then
+	local currentKey = getSetting("General", "rayfieldOpen")
+	if not processed and currentKey and Enum.KeyCode[currentKey] and input.KeyCode == Enum.KeyCode[currentKey] then
 		if Debounce then return end
 		Hidden = not Hidden
 		if Hidden then Hide(true) else Unhide() end
