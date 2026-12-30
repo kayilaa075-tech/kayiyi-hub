@@ -1,6 +1,7 @@
 --[[
 	KayiyiHub Interface Suite (v2.0 - WindUI V2 Style)
 	Fixed Layout, Zero Text Clipping, Left Sidebar + Profile Card
+	Updated: Added Tab:CreateInput & Dropdown:Refresh
 ]]
 
 if debugX then
@@ -877,9 +878,7 @@ function RayfieldLibrary:CreateWindow(Settings)
 
 		local Tab = {}
 
-		-- Section
-
--- Section (Buat baru tanpa clone template agar 100% bebas bug/ketutupan)
+		-- Section (Buat baru tanpa clone template agar 100% bebas bug/ketutupan)
 		function Tab:CreateSection(SectionName)
 			if SDone then
 				local SectionSpace = Instance.new("Frame")
@@ -945,7 +944,6 @@ function RayfieldLibrary:CreateWindow(Settings)
 			Paragraph.BackgroundColor3 = SelectedTheme.SecondaryElementBackground
 			Paragraph.UIStroke.Color = SelectedTheme.SecondaryElementStroke
 
-			-- Bersihkan layout lama jika ada & pasang Padding + UIListLayout rapi
 			for _, child in ipairs(Paragraph:GetChildren()) do
 				if child:IsA("UIListLayout") or child:IsA("UIPadding") then
 					child:Destroy()
@@ -1071,7 +1069,7 @@ function RayfieldLibrary:CreateWindow(Settings)
 			return ToggleSettings
 		end
 
-		-- Dropdown (FIX TOTAL: Judul & Selected tidak bertabrakan)
+		-- Dropdown (FIX TOTAL: Judul & Selected tidak bertabrakan + :Refresh)
 		function Tab:CreateDropdown(DropdownSettings)
 			local Dropdown = Elements.Template.Dropdown:Clone()
 			Dropdown.Name = DropdownSettings.Name
@@ -1163,9 +1161,106 @@ function RayfieldLibrary:CreateWindow(Settings)
 			end
 			BuildOptions()
 
+			function DropdownSettings:Refresh(NewOptions)
+				DropdownSettings.Options = NewOptions or {}
+				for _, child in ipairs(Dropdown.List:GetChildren()) do
+					if child.ClassName == "Frame" and child.Name ~= "Placeholder" then
+						child:Destroy()
+					end
+				end
+				BuildOptions()
+			end
+
 			Dropdown.Visible = true
 			Dropdown.Parent = TabPage
+			if not DropdownSettings.Ext and DropdownSettings.Flag then
+				RayfieldLibrary.Flags[DropdownSettings.Flag] = DropdownSettings
+			end
 			return DropdownSettings
+		end
+
+		-- Input (Dibuat baru agar rapi & bebas bug template)
+		function Tab:CreateInput(InputSettings)
+			InputSettings = InputSettings or {}
+			local InputFrame = Instance.new("Frame")
+			InputFrame.Name = InputSettings.Name or "Input"
+			InputFrame.Size = UDim2.new(1, 0, 0, 42)
+			InputFrame.BackgroundColor3 = SelectedTheme.ElementBackground
+			InputFrame.BorderSizePixel = 0
+			InputFrame.ClipsDescendants = true
+			InputFrame.Parent = TabPage
+
+			local Corner = Instance.new("UICorner", InputFrame)
+			Corner.CornerRadius = UDim.new(0, 8)
+
+			local Stroke = Instance.new("UIStroke", InputFrame)
+			Stroke.Color = SelectedTheme.ElementStroke
+			Stroke.Thickness = 1
+
+			local Title = Instance.new("TextLabel", InputFrame)
+			Title.BackgroundTransparency = 1
+			Title.AnchorPoint = Vector2.new(0, 0.5)
+			Title.Position = UDim2.new(0, 12, 0.5, 0)
+			Title.Size = UDim2.new(0.45, 0, 1, 0)
+			Title.Font = Enum.Font.Gotham
+			Title.Text = InputSettings.Name or "Input"
+			Title.TextColor3 = SelectedTheme.TextColor
+			Title.TextSize = 13
+			Title.TextXAlignment = Enum.TextXAlignment.Left
+			Title.TextTruncate = Enum.TextTruncate.AtEnd
+
+			local InputBoxFrame = Instance.new("Frame", InputFrame)
+			InputBoxFrame.AnchorPoint = Vector2.new(1, 0.5)
+			InputBoxFrame.Position = UDim2.new(1, -10, 0.5, 0)
+			InputBoxFrame.Size = UDim2.new(0.5, 0, 0, 26)
+			InputBoxFrame.BackgroundColor3 = SelectedTheme.InputBackground
+			InputBoxFrame.BorderSizePixel = 0
+
+			local BoxCorner = Instance.new("UICorner", InputBoxFrame)
+			BoxCorner.CornerRadius = UDim.new(0, 6)
+
+			local BoxStroke = Instance.new("UIStroke", InputBoxFrame)
+			BoxStroke.Color = SelectedTheme.InputStroke
+			BoxStroke.Thickness = 1
+
+			local InputBox = Instance.new("TextBox", InputBoxFrame)
+			InputBox.BackgroundTransparency = 1
+			InputBox.Position = UDim2.new(0, 8, 0, 0)
+			InputBox.Size = UDim2.new(1, -16, 1, 0)
+			InputBox.Font = Enum.Font.Gotham
+			InputBox.Text = InputSettings.CurrentValue or ""
+			InputBox.PlaceholderText = InputSettings.PlaceholderText or "Ketik..."
+			InputBox.PlaceholderColor3 = SelectedTheme.PlaceholderColor
+			InputBox.TextColor3 = SelectedTheme.TextColor
+			InputBox.TextSize = 12
+			InputBox.TextXAlignment = Enum.TextXAlignment.Left
+			InputBox.ClearTextOnFocus = false
+
+			InputBox.FocusLost:Connect(function()
+				local txt = InputBox.Text
+				InputSettings.CurrentValue = txt
+				if InputSettings.Callback then
+					pcall(function() InputSettings.Callback(txt) end)
+				end
+				if InputSettings.RemoveTextAfterFocusLost then
+					InputBox.Text = ""
+				end
+				if not InputSettings.Ext then SaveConfiguration() end
+			end)
+
+			function InputSettings:Set(newText)
+				InputBox.Text = tostring(newText or "")
+				InputSettings.CurrentValue = InputBox.Text
+				if InputSettings.Callback then
+					pcall(function() InputSettings.Callback(InputBox.Text) end)
+				end
+			end
+
+			if not InputSettings.Ext and InputSettings.Flag then
+				RayfieldLibrary.Flags[InputSettings.Flag] = InputSettings
+			end
+
+			return InputSettings
 		end
 
 		-- Slider
