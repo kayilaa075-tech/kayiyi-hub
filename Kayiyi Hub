@@ -1,7 +1,7 @@
 --[[
 	KayiyiHub Interface Suite (v2.0 - WindUI V2 Style)
 	Fixed Layout, Zero Text Clipping, Left Sidebar + Profile Card
-	Updated: Added Tab:CreateInput & Dropdown:Refresh
+	Updated: Added Tab:CreateInput, Dropdown:Refresh & Auto Anti-AFK
 ]]
 
 if debugX then
@@ -20,6 +20,7 @@ local Players = getService("Players")
 local CoreGui = getService("CoreGui")
 local HttpService = getService('HttpService')
 local RunService = getService('RunService')
+local VirtualUser = getService("VirtualUser")
 
 local function loadWithTimeout(url: string, timeout: number?): ...any
 	assert(type(url) == "string", "Expected string, got " .. type(url))
@@ -90,6 +91,7 @@ local settingsTable = {
 	},
 	System = {
 		usageAnalytics = {Type = 'toggle', Value = false, Name = 'Anonymised Analytics'},
+		antiAFK = {Type = 'toggle', Value = true, Name = 'Anti-AFK'},
 	}
 }
 
@@ -162,6 +164,34 @@ local function loadSettings()
 end
 
 loadSettings()
+
+-- ==========================================
+-- 🛡️ AUTO ANTI-AFK MODULE
+-- ==========================================
+local antiAFKConnection = nil
+
+local function setAntiAFK(enabled)
+	if enabled then
+		if antiAFKConnection then return end
+		local lp = Players.LocalPlayer
+		if lp then
+			antiAFKConnection = lp.Idled:Connect(function()
+				pcall(function()
+					VirtualUser:CaptureController()
+					VirtualUser:ClickButton2(Vector2.new(0, 0))
+				end)
+			end)
+		end
+	else
+		if antiAFKConnection then
+			antiAFKConnection:Disconnect()
+			antiAFKConnection = nil
+		end
+	end
+end
+
+-- Otomatis nyala begitu script / UI ini dijalankan
+setAntiAFK(getSetting("System", "antiAFK") ~= false)
 
 local RayfieldLibrary = {
 	Flags = {},
@@ -482,7 +512,7 @@ local function ChangeTheme(Theme)
 		Rayfield.Main.Topbar.Divider.BackgroundColor3 = SelectedTheme.ElementStroke
 	end
 	Main.Search.BackgroundColor3 = SelectedTheme.ElementBackground
-	Main.Search.Shadow.ImageColor3 = SelectedTheme.Shadow
+	Main.Search.Shadow.Image.ImageColor3 = SelectedTheme.Shadow
 	Main.Search.Search.ImageColor3 = SelectedTheme.TextColor
 	Main.Search.Input.PlaceholderColor3 = SelectedTheme.PlaceholderColor
 	Main.Search.UIStroke.Color = SelectedTheme.ElementStroke
@@ -720,6 +750,9 @@ local function updateSetting(category, setting, value)
 	if not settingsInitialized then return end
 	settingsTable[category][setting].Value = value
 	overriddenSettings[category .. "." .. setting] = nil
+	if category == "System" and setting == "antiAFK" then
+		setAntiAFK(value)
+	end
 	saveSettings()
 end
 
@@ -1379,6 +1412,7 @@ end
 function RayfieldLibrary:Destroy()
 	rayfieldDestroyed = true
 	if hideHotkeyConnection then hideHotkeyConnection:Disconnect() end
+	if antiAFKConnection then antiAFKConnection:Disconnect() end
 	for _, c in keybindConnections do c:Disconnect() end
 	Rayfield:Destroy()
 end
