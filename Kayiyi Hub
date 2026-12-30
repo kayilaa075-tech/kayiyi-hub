@@ -808,21 +808,27 @@ function RayfieldLibrary:CreateWindow(Settings)
 		local Tab = {}
 
 		-- Section
+
 		function Tab:CreateSection(SectionName)
 			if SDone then
 				local SectionSpace = Elements.Template.SectionSpacing:Clone()
-				SectionSpace.Size = UDim2.new(1, 0, 0, 8)
+				SectionSpace.Size = UDim2.new(1, 0, 0, 10)
 				SectionSpace.Visible = true
 				SectionSpace.Parent = TabPage
 			end
 			local Section = Elements.Template.SectionTitle:Clone()
 			Section.Size = UDim2.new(1, 0, 0, 22)
-			Section.Title.Position = UDim2.new(0, 2, 0.5, 0)
-			Section.Title.Size = UDim2.new(1, -4, 1, 0)
+			Section.ClipsDescendants = false
+
+			Section.Title.AnchorPoint = Vector2.new(0, 0.5)
+			Section.Title.Position = UDim2.new(0, 4, 0.5, 0)
+			Section.Title.Size = UDim2.new(1, -8, 1, 0)
 			Section.Title.TextXAlignment = Enum.TextXAlignment.Left
+			Section.Title.TextYAlignment = Enum.TextYAlignment.Center
 			Section.Title.Text = SectionName
 			Section.Title.TextSize = 12
 			Section.Title.TextTransparency = 0.35
+
 			Section.Visible = true
 			Section.Parent = TabPage
 			SDone = true
